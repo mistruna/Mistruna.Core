@@ -8,24 +8,68 @@ namespace Mistruna.Core.Monetization.RateLimiting.Tiered;
 /// </summary>
 public sealed class InMemoryQuotaStore : IQuotaStore
 {
-    private readonly ConcurrentDictionary<string, (long Count, DateTime WindowStart, TimeSpan Window)> _counters = new();
+    private const int CleanupInterval = 256;
+    private readonly ConcurrentDictionary<string, CounterEntry> _counters = new();
+    private readonly TimeProvider _timeProvider;
+    private int _incrementCount;
 
-    public Task<QuotaResult> IncrementAsync(string key, TimeSpan window, CancellationToken cancellationToken)
+    public InMemoryQuotaStore() : this(TimeProvider.System)
     {
-        var now = DateTime.UtcNow;
+    }
+
+    internal InMemoryQuotaStore(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _timeProvider = timeProvider;
+    }
+
+    internal int CounterCount => _counters.Count;
+
+    public Task<QuotaResult> IncrementAsync(
+        string key,
+        TimeSpan window,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(window, TimeSpan.Zero);
+
+        var now = _timeProvider.GetUtcNow();
+        if (Interlocked.Increment(ref _incrementCount) % CleanupInterval == 0)
+        {
+            RemoveExpired(now);
+        }
 
         var entry = _counters.AddOrUpdate(
             key,
-            _ => (Count: 1L, WindowStart: now, Window: window),
+            _ => new CounterEntry(1, now, window),
             (_, existing) => now - existing.WindowStart >= existing.Window
-                ? (Count: 1L, WindowStart: now, Window: window)
-                : (Count: existing.Count + 1, existing.WindowStart, existing.Window));
+                ? new CounterEntry(1, now, window)
+                : existing with { Count = existing.Count + 1 });
 
-        var elapsed = now - entry.WindowStart;
-        var remaining = entry.Window - elapsed;
+        var remaining = entry.Window - (now - entry.WindowStart);
         if (remaining < TimeSpan.Zero)
+        {
             remaining = TimeSpan.Zero;
+        }
 
         return Task.FromResult(new QuotaResult(entry.Count, remaining));
     }
+
+    private void RemoveExpired(DateTimeOffset now)
+    {
+        var collection =
+            (ICollection<KeyValuePair<string, CounterEntry>>)_counters;
+        foreach (var candidate in _counters)
+        {
+            if (now - candidate.Value.WindowStart >= candidate.Value.Window)
+            {
+                collection.Remove(candidate);
+            }
+        }
+    }
+
+    private readonly record struct CounterEntry(
+        long Count,
+        DateTimeOffset WindowStart,
+        TimeSpan Window);
 }

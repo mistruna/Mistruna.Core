@@ -92,6 +92,7 @@ public static class MonetizationServiceCollectionExtensions
 
         var options = new TieredRateLimitOptions();
         configure?.Invoke(options);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.WindowSeconds);
         services.AddSingleton(options);
         services.TryAddSingleton<IQuotaStore, RedisQuotaStore>();
         return services;
@@ -105,6 +106,13 @@ public static class MonetizationServiceCollectionExtensions
 
         var options = new IdempotencyOptions();
         configure?.Invoke(options);
+        if (options.ShouldCacheResponse is null)
+        {
+            throw new ArgumentException(
+                "IdempotencyOptions.ShouldCacheResponse cannot be null.",
+                nameof(configure));
+        }
+
         services.AddSingleton(options);
         services.TryAddSingleton<IIdempotencyStore, RedisIdempotencyStore>();
         return services;

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,7 +16,12 @@ public sealed class RedisCacheService(
     ILogger<RedisCacheService> logger,
     IOptions<CacheOptions> options) : ICacheService
 {
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks = new();
+    private const int PatternDeleteBatchSize = 500;
+    private const int LockStripeCount = 256;
+    private static readonly SemaphoreSlim[] LockStripes =
+        Enumerable.Range(0, LockStripeCount)
+            .Select(static _ => new SemaphoreSlim(1, 1))
+            .ToArray();
     private readonly IDatabase _database = connection.GetDatabase();
     private readonly CacheOptions _options = options.Value;
     private readonly JsonSerializerOptions _jsonOptions = new()
@@ -85,7 +89,7 @@ public sealed class RedisCacheService(
             return existing;
 
         var lockKey = GetPrefixedKey(key);
-        var semaphore = Locks.GetOrAdd(lockKey, _ => new SemaphoreSlim(1, 1));
+        var semaphore = GetLockStripe(lockKey);
 
         await semaphore.WaitAsync(cancellationToken);
         try
@@ -134,11 +138,22 @@ public sealed class RedisCacheService(
         {
             foreach (var endpoint in connection.GetEndPoints())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var server = connection.GetServer(endpoint);
-                foreach (var key in server.Keys(pattern: prefixedPattern))
+                if (!server.IsConnected || server.IsReplica)
+                    continue;
+
+                var batch = new List<RedisKey>(PatternDeleteBatchSize);
+                await foreach (var key in server
+                    .KeysAsync(pattern: prefixedPattern)
+                    .WithCancellation(cancellationToken))
                 {
-                    await _database.KeyDeleteAsync(key);
+                    batch.Add(key);
+                    if (batch.Count == PatternDeleteBatchSize)
+                        await DeleteBatchAsync(batch, cancellationToken);
                 }
+
+                await DeleteBatchAsync(batch, cancellationToken);
             }
         }
         catch (RedisException ex)
@@ -183,4 +198,22 @@ public sealed class RedisCacheService(
 
     private string GetPrefixedKey(string key) =>
         string.IsNullOrEmpty(_options.KeyPrefix) ? key : $"{_options.KeyPrefix}:{key}";
+
+    private async Task DeleteBatchAsync(
+        List<RedisKey> batch,
+        CancellationToken cancellationToken)
+    {
+        if (batch.Count == 0)
+            return;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await _database.KeyDeleteAsync(batch.ToArray());
+        batch.Clear();
+    }
+
+    private static SemaphoreSlim GetLockStripe(string key)
+    {
+        var hash = (uint)StringComparer.Ordinal.GetHashCode(key);
+        return LockStripes[hash % LockStripeCount];
+    }
 }

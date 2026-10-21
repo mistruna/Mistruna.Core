@@ -15,7 +15,11 @@ public interface ICacheService
         CancellationToken cancellationToken = default);
     /// <summary>Removes a cached value.</summary>
     Task RemoveAsync(string key, CancellationToken cancellationToken = default);
-    /// <summary>Removes cached values matching a pattern.</summary>
+    /// <summary>
+    /// Removes cached values matching a pattern.
+    /// Pattern invalidation is intended for administrative or targeted maintenance,
+    /// not for a hot request path.
+    /// </summary>
     Task RemoveByPatternAsync(string pattern, CancellationToken cancellationToken = default);
     /// <summary>Checks whether a cache key exists.</summary>
     Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default);

@@ -15,6 +15,30 @@ namespace Mistruna.Core.Tests.Monetization;
 public sealed class MonetizationRegistrationTests
 {
     [Fact]
+    public void AddMistrunaIdempotency_NullCachePredicate_IsRejected()
+    {
+        var services = new ServiceCollection();
+
+        var action = () => services.AddMistrunaIdempotency(
+            options => options.ShouldCacheResponse = null!);
+
+        action.Should()
+            .Throw<ArgumentException>()
+            .WithMessage("*ShouldCacheResponse*");
+    }
+
+    [Fact]
+    public void AddMistrunaTieredRateLimiting_NonPositiveWindow_IsRejected()
+    {
+        var services = new ServiceCollection();
+
+        var action = () => services.AddMistrunaTieredRateLimiting(
+            options => options.WindowSeconds = 0);
+
+        action.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
     public void AddMistrunaApiKeyAuthentication_IsAvailableOnServiceCollection()
     {
         var services = new ServiceCollection();

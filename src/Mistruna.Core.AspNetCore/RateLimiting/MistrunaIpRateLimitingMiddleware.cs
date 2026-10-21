@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -13,7 +12,7 @@ internal sealed class MistrunaIpRateLimitingMiddleware(
     ILogger<MistrunaIpRateLimitingMiddleware> logger,
     IConnectionMultiplexer? redis = null)
 {
-    private readonly ConcurrentDictionary<string, (int Count, DateTimeOffset WindowStart)> _counters = new();
+    private readonly InMemoryIpRateLimitStore _memoryStore = new();
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -57,7 +56,7 @@ internal sealed class MistrunaIpRateLimitingMiddleware(
         await context.Response.WriteAsJsonAsync(problem, context.RequestAborted);
     }
 
-    private async Task<RateLimitResult> CheckRedisAsync(
+    private async Task<IpRateLimitResult> CheckRedisAsync(
         string key,
         TimeSpan window,
         MistrunaIpRateLimitOptions settings,
@@ -83,22 +82,9 @@ internal sealed class MistrunaIpRateLimitingMiddleware(
         }
     }
 
-    private RateLimitResult CheckMemory(
+    private IpRateLimitResult CheckMemory(
         string key,
         TimeSpan window,
         MistrunaIpRateLimitOptions settings)
-    {
-        var now = DateTimeOffset.UtcNow;
-        var entry = _counters.AddOrUpdate(
-            key,
-            _ => (1, now),
-            (_, current) => now - current.WindowStart >= window
-                ? (1, now)
-                : (current.Count + 1, current.WindowStart));
-
-        var retryAfter = Math.Max(0, (long)(window - (now - entry.WindowStart)).TotalSeconds);
-        return new(entry.Count, settings.RequestsPerWindow - entry.Count, retryAfter);
-    }
-
-    private readonly record struct RateLimitResult(long Count, long Remaining, long RetryAfter);
+        => _memoryStore.Increment(key, window, settings.RequestsPerWindow);
 }

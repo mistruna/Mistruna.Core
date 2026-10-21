@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+
 namespace Mistruna.Core.Monetization.Idempotency;
 
 /// <summary>
@@ -16,4 +18,12 @@ public sealed class IdempotencyOptions
 
     /// <summary>Redis key prefix. Defaults to <c>idemp</c>.</summary>
     public string KeyPrefix { get; set; } = "idemp";
+
+    /// <summary>Determines whether a completed response is stored for replay.</summary>
+    public Func<HttpResponse, bool> ShouldCacheResponse { get; set; } =
+        static response => response.StatusCode is >= 200 and < 300;
+
+    /// <summary>End-to-end response headers eligible for storage and replay.</summary>
+    public HashSet<string> ReplayHeaders { get; } =
+        new(StringComparer.OrdinalIgnoreCase) { "Location", "Content-Language" };
 }
