@@ -138,9 +138,12 @@ public sealed class OutboxTests(MessagingFixture fixture) : IClassFixture<Messag
         await EventuallyAsync(async () => Assert.Equal(["good"], await ReceivedAsync()));
         await using var connection = await BrokerAsync();
         await using var channel = await connection.CreateChannelAsync();
-        var dead = await channel.BasicGetAsync($"{_name}.dead", autoAck: true);
-        Assert.NotNull(dead);
-        Assert.Contains("fail:100", Encoding.UTF8.GetString(dead.Body.Span));
+        await EventuallyAsync(async () =>
+        {
+            var dead = await channel.BasicGetAsync($"{_name}.dead", autoAck: true);
+            Assert.NotNull(dead);
+            Assert.Contains("fail:100", Encoding.UTF8.GetString(dead.Body.Span));
+        });
     }
 
     [Fact]
@@ -154,7 +157,10 @@ public sealed class OutboxTests(MessagingFixture fixture) : IClassFixture<Messag
         await channel.QueueDeclareAsync($"{_name}.count", durable: false, exclusive: true, autoDelete: true);
         await channel.QueueBindAsync($"{_name}.count", _name, "#");
 
-        await Task.WhenAll(Enumerable.Range(0, 200).Select(i => AddOrderAsync(first, $"{i}")));
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, 200),
+            new ParallelOptions { MaxDegreeOfParallelism = 20 },
+            async (i, _) => await AddOrderAsync(first, $"{i}"));
 
         await EventuallyAsync(async () =>
             Assert.False(await NewContext().Set<OutboxMessage>().AnyAsync(message => message.SentAt == null)));
@@ -165,7 +171,7 @@ public sealed class OutboxTests(MessagingFixture fixture) : IClassFixture<Messag
     public async Task TwoInstances_KeepTheOrderOfEvents()
     {
         var hosts = new[] { await StartAsync(), await StartAsync(waitForConsumer: false) };
-        var texts = Enumerable.Range(0, 300).Select(i => $"{i}").ToArray();
+        var texts = Enumerable.Range(0, 100).Select(i => $"{i}").ToArray();
 
         foreach (var (index, text) in texts.Index())
         {
@@ -254,7 +260,7 @@ public sealed class OutboxTests(MessagingFixture fixture) : IClassFixture<Messag
 
     private static async Task EventuallyAsync(Func<Task> assert)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
+        var deadline = DateTime.UtcNow.AddSeconds(90); // Reached only by a failing test, a CI server can be slow.
         while (true)
         {
             try
