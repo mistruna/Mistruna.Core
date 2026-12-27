@@ -65,7 +65,7 @@ jobs:
         uses: NuGet/login@v1
         with:
           # nuget.org user name of the person who created the trusted publishing policy, not of the package owner
-          user: ${{ vars.NUGET_USER }}
+          user: aliaksandrzianevich
 
       # The symbol packages next to the packages are pushed too
       - name: Push to NuGet
@@ -77,4 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.next.outputs.version }}
-        run: gh release create "$TAG" ./artifacts/*.nupkg --target "$(git rev-parse HEAD)" --title "$TAG" --generate-notes
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" ./artifacts/*.nupkg --target "$(git rev-parse HEAD)" --title "$TAG" --generate-notes
