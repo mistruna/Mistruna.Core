@@ -1,18 +1,18 @@
 # Release workflow
-# This workflow is triggered when a new release is published
-# It builds the packages and publishes them to NuGet
+# Runs after a successful CI run on main. When the packages have changed since the last release, it chooses the next
+# version from the commit messages, publishes the packages to NuGet and then creates the tag and the GitHub release.
+# After a failure run it again: nothing is tagged until the packages are published.
 
 name: Release
 
 on:
-  release:
-    types: [published]
-  # Publishes an existing tag again, for example after a failed release
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Tag to publish, for example v5.1.0
-        required: true
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: release
 
 env:
   DOTNET_NOLOGO: true
@@ -21,7 +21,8 @@ env:
   CONFIGURATION: Release
 
 permissions:
-  contents: read
+  # The tag and the release
+  contents: write
   # NuGet Trusted Publishing: a temporary key instead of a stored one
   id-token: write
 
@@ -29,51 +30,51 @@ jobs:
   publish:
     name: Publish Release
     runs-on: ubuntu-latest
-    
+    # A pull request from the main branch of a fork also matches "branches", so the event is checked too
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
-          filter: tree:0
-      
+
+      - name: Choose the version
+        id: next
+        run: |
+          version=$(bash .github/scripts/next-version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version to release: ${version:-none}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Setup .NET
+        if: steps.next.outputs.version
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      
-      - name: Restore dependencies
-        run: dotnet restore
-      
-      - name: Build
-        run: dotnet build --configuration ${{ env.CONFIGURATION }} --no-restore
-      
-      - name: Test
-        run: dotnet test --configuration ${{ env.CONFIGURATION }} --no-build --verbosity normal
-      
+
       - name: Pack
-        run: dotnet pack --configuration ${{ env.CONFIGURATION }} --no-build --output ./artifacts
-      
+        if: steps.next.outputs.version
+        env:
+          MinVerVersionOverride: ${{ steps.next.outputs.version }}
+        run: dotnet pack --configuration ${{ env.CONFIGURATION }} --output ./artifacts
+
       - name: Log in to NuGet
+        if: steps.next.outputs.version
         id: nuget
         uses: NuGet/login@v1
         with:
-          # nuget.org user name of the author of the trusted publishing policy
-          user: ${{ vars.NUGET_USER || 'Mistruna' }}
+          # nuget.org user name of the person who created the trusted publishing policy, not of the package owner
+          user: ${{ vars.NUGET_USER }}
 
+      # The symbol packages next to the packages are pushed too
       - name: Push to NuGet
+        if: steps.next.outputs.version
         run: dotnet nuget push "./artifacts/*.nupkg" --api-key ${{ steps.nuget.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
-      
-      - name: Push symbol packages
-        run: dotnet nuget push "./artifacts/*.snupkg" --api-key ${{ steps.nuget.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
-        continue-on-error: true
-      
-      - name: Upload release assets
-        uses: actions/upload-artifact@v5
-        with:
-          name: release-packages
-          path: |
-            ./artifacts/*.nupkg
-            ./artifacts/*.snupkg
-          retention-days: 90
+
+      - name: Create the tag and the release
+        if: steps.next.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.next.outputs.version }}
+        run: gh release create "$TAG" ./artifacts/*.nupkg --target "$(git rev-parse HEAD)" --title "$TAG" --generate-notes

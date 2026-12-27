@@ -105,9 +105,15 @@ Mistruna.Core/
 
 This project uses [Semantic Versioning](https://semver.org/) with [MinVer](https://github.com/adamralph/minver) for automatic versioning based on git tags.
 
-To create a new release:
-1. Create and push a tag: `git tag v1.0.0 && git push origin v1.0.0`
-2. The CI/CD pipeline will automatically build and publish to NuGet
+Releases are automatic, do not create tags by hand. After a push to `main` and a successful CI run the packages are published to NuGet, then the tag and the GitHub release are created. The commit messages since the last release choose the version:
+
+| Message | Example | Version |
+|---------|---------|---------|
+| Breaking change | `feat!: remove IOldBus` or `BREAKING CHANGE: ...` in the body | 5.1.0 -> 6.0.0 |
+| New feature | `feat: add an outbox` | 5.1.0 -> 5.2.0 |
+| Anything else | `fix: keep the order of events` | 5.1.0 -> 5.1.1 |
+
+Commits that change only tests, workflows or documents are not released.
 
 ## License
 
