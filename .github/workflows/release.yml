@@ -7,6 +7,12 @@ name: Release
 on:
   release:
     types: [published]
+  # Publishes an existing tag again, for example after a failed release
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to publish, for example v5.1.0
+        required: true
 
 env:
   DOTNET_NOLOGO: true
@@ -16,7 +22,8 @@ env:
 
 permissions:
   contents: read
-  packages: write
+  # NuGet Trusted Publishing: a temporary key instead of a stored one
+  id-token: write
 
 jobs:
   publish:
@@ -27,6 +34,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
           fetch-depth: 0
           filter: tree:0
       
@@ -47,11 +55,18 @@ jobs:
       - name: Pack
         run: dotnet pack --configuration ${{ env.CONFIGURATION }} --no-build --output ./artifacts
       
+      - name: Log in to NuGet
+        id: nuget
+        uses: NuGet/login@v1
+        with:
+          # nuget.org user name of the author of the trusted publishing policy
+          user: ${{ vars.NUGET_USER || 'Mistruna' }}
+
       - name: Push to NuGet
-        run: dotnet nuget push "./artifacts/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "./artifacts/*.nupkg" --api-key ${{ steps.nuget.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
       
       - name: Push symbol packages
-        run: dotnet nuget push "./artifacts/*.snupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "./artifacts/*.snupkg" --api-key ${{ steps.nuget.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
         continue-on-error: true
       
       - name: Upload release assets
