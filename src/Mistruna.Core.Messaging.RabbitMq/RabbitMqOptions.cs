@@ -22,4 +22,13 @@ public sealed class RabbitMqOptions
 
     /// <summary>Gets or sets the client-provided connection name.</summary>
     public string ClientProvidedName { get; set; } = "Mistruna";
+
+    /// <summary>Topic exchange of integration events.</summary>
+    public string EventsExchange { get; set; } = "mistruna.events";
+
+    /// <summary>Pauses before a failed event is handled again; 1, 5 and 30 seconds by default.</summary>
+    public TimeSpan[]? RetryDelays { get; set; }
+
+    /// <summary>Pause before an event consumer connects to an unavailable broker again.</summary>
+    public TimeSpan ReconnectDelay { get; set; } = TimeSpan.FromSeconds(5);
 }

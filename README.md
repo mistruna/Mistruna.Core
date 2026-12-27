@@ -16,6 +16,7 @@ Production-oriented .NET building blocks for ASP.NET Core microservices: CQRS, v
 | `Mistruna.Core.EfCore` | `net10.0` | EF repositories, unit of work, and conventions |
 | `Mistruna.Core.Caching.Redis` | `net10.0` | Redis caching and health check |
 | `Mistruna.Core.Messaging.RabbitMq` | `net10.0` | RabbitMQ.Client 7 asynchronous bus |
+| `Mistruna.Core.Messaging.Outbox` | `net10.0` | Reliable integration events: outbox and inbox on EF Core and PostgreSQL |
 | `Mistruna.Core.Monetization` | `net10.0` | API keys, plan authorization, tiered rate limits, idempotency, and metering |
 | `Mistruna.Core.Observability` | `net10.0` | OpenTelemetry registration and MediatR activity enrichment |
 | `Mistruna.Core.Resilience` | `net10.0` | HttpClient resilience presets and marked-command retry behavior |
@@ -69,6 +70,45 @@ Define requests with the markers from `Mistruna.Core.Abstractions`:
 public sealed record GetUserQuery(Guid Id) : IQuery<UserDto>;
 public sealed record CreateUserCommand(string Email) : ICommand<Guid>;
 ```
+
+## Integration events
+
+`IMistrunaRabbitBus` sends a message at once and does not wait for the broker. When losing a message is not acceptable,
+use `Mistruna.Core.Messaging.Outbox`: the event is saved in the transaction of the data it is about, sent after the
+commit and handled once by each queue. Both services need PostgreSQL.
+
+```csharp
+[EventName("shop.order-placed.v1")]
+public sealed record OrderPlaced(Guid OrderId);
+
+// In OnModelCreating of the DbContext, then add a migration:
+modelBuilder.AddMistrunaMessaging();
+
+// The service that produces events:
+builder.Services.AddMistrunaRabbitMq(builder.Configuration);
+builder.Services.AddMistrunaOutbox<ShopDbContext>();
+
+outbox.Add(new OrderPlaced(order.Id)); // IEventOutbox
+await db.SaveChangesAsync();
+
+// The service that handles them (IEventHandler<OrderPlaced>):
+builder.Services.AddMistrunaEventConsumer<MailDbContext>(
+    "mail", events => events.On<OrderPlaced, OrderPlacedHandler>());
+```
+
+- Services start and work without the broker; saved events are sent when it is back.
+- A failed handler is repeated after 1, 5 and 30 seconds (`RetryDelays`), then the event is moved to `<queue>.dead`.
+  Following events of the queue wait during the repeats.
+- Events keep the order of saving, also with several instances of a service. An event moved to `<queue>.dead` is skipped.
+- Only changes made through the registered `DbContext` are applied once. An e-mail or an HTTP call inside a handler can
+  be repeated.
+- The broker drops an event that no queue is subscribed to, so start a new consumer once before its events are produced.
+
+## Tokens signed with a public key
+
+`AddMistrunaJwtAuthorization` checks tokens with the shared `Jwt:Key` or, when `Jwt:MetadataAddress` points to the OpenID
+configuration of the issuer, with the public keys (ES256) published there. With both settings both signatures are valid,
+which allows replacing the shared key without signing users out.
 
 ## Foundation features
 

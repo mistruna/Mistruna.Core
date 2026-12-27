@@ -22,28 +22,42 @@ public static class JwtServiceCollectionExtensions
             Issuer = configuration["Jwt:Issuer"] ?? "Mistruna",
             Audience = configuration["Jwt:Audience"] ?? configuration["Jwt:Issuer"] ?? "Mistruna",
             Key = configuration["Jwt:Key"] ?? Environment.GetEnvironmentVariable("KEY"),
-            KeyId = configuration["Jwt:KeyId"] ?? "mistruna-signing-key"
+            KeyId = configuration["Jwt:KeyId"] ?? "mistruna-signing-key",
+            MetadataAddress = configuration["Jwt:MetadataAddress"],
+            RequireHttpsMetadata = configuration.GetValue("Jwt:RequireHttpsMetadata", true)
         };
 
         configure?.Invoke(options);
 
-        if (string.IsNullOrWhiteSpace(options.Key))
+        var hasSharedKey = !string.IsNullOrWhiteSpace(options.Key);
+        var hasPublicKeys = !string.IsNullOrWhiteSpace(options.MetadataAddress);
+
+        if (!hasSharedKey && !hasPublicKeys)
         {
             throw new InvalidOperationException(
-                "JWT signing key is not configured. Set 'Jwt:Key' or the 'KEY' environment variable.");
+                "JWT signing key is not configured. Set 'Jwt:MetadataAddress', 'Jwt:Key' or the 'KEY' environment variable.");
         }
 
         JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
-        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.Key))
-        {
-            KeyId = options.KeyId
-        };
+        var signingKey = hasSharedKey
+            ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.Key!)) { KeyId = options.KeyId }
+            : null;
+        string[] algorithms =
+        [
+            .. hasPublicKeys ? [SecurityAlgorithms.EcdsaSha256] : Array.Empty<string>(),
+            .. hasSharedKey ? [SecurityAlgorithms.HmacSha256] : Array.Empty<string>()
+        ];
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(jwt =>
             {
                 jwt.RequireHttpsMetadata = options.RequireHttpsMetadata;
+                if (hasPublicKeys)
+                {
+                    jwt.MetadataAddress = options.MetadataAddress!;
+                }
+
                 jwt.SaveToken = true;
                 jwt.TokenValidationParameters = new TokenValidationParameters
                 {
@@ -52,7 +66,9 @@ public static class JwtServiceCollectionExtensions
                     IssuerSigningKey = signingKey,
                     ClockSkew = TimeSpan.Zero,
                     RoleClaimType = options.RoleClaimType,
-                    TryAllIssuerSigningKeys = true
+                    TryAllIssuerSigningKeys = true,
+                    // Shared-key-only services keep accepting every HMAC algorithm, as before.
+                    ValidAlgorithms = hasPublicKeys ? algorithms : null
                 };
             });
 

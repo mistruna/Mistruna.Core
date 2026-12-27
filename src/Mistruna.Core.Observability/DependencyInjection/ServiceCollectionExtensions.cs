@@ -38,6 +38,7 @@ public static class ServiceCollectionExtensions
             })
             .WithTracing(tracing => tracing
                 .AddSource(MistrunaMediatorTelemetry.ActivitySourceName)
+                .AddSource("Mistruna.Core.Messaging")
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation())
             .WithMetrics(metrics => metrics

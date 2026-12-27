@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Mistruna.Core.Messaging.RabbitMq.Internal;
 using RabbitMQ.Client;
 
@@ -35,6 +36,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IRabbitPublisherChannel, RabbitPublisherChannel>();
         services.TryAddSingleton<IMistrunaRabbitBus>(
             provider => new RabbitBus(provider.GetRequiredService<IRabbitPublisherChannel>()));
+        services.TryAddSingleton<IRabbitEventPublisher, RabbitEventPublisher>();
         return services;
     }
 
@@ -78,5 +80,26 @@ public static class ServiceCollectionExtensions
                 durable));
         services.AddHostedService<RabbitConsumerHostedService<TMessage, THandler>>();
         return services;
+    }
+
+    /// <summary>
+    /// Subscribes a durable queue to integration events. The service starts and keeps running without the broker;
+    /// an event that keeps failing is moved to the queue with the suffix <c>.dead</c>. An event may be delivered
+    /// more than once, so the handler has to recognize <see cref="EventEnvelope.Id"/>.
+    /// </summary>
+    public static IServiceCollection AddMistrunaRabbitEventConsumer(
+        this IServiceCollection services,
+        string queue,
+        IReadOnlyCollection<string> eventNames,
+        Func<IServiceProvider, EventEnvelope, CancellationToken, Task> handler)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(queue);
+        ArgumentNullException.ThrowIfNull(eventNames);
+        ArgumentNullException.ThrowIfNull(handler);
+
+        var subscription = new RabbitEventSubscription(queue, eventNames, handler);
+        return services.AddSingleton<IHostedService>(provider =>
+            ActivatorUtilities.CreateInstance<RabbitEventConsumer>(provider, subscription));
     }
 }
