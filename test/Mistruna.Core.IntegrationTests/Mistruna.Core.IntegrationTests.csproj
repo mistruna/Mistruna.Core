@@ -19,5 +19,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\Mistruna.Core.Messaging.Outbox\Mistruna.Core.Messaging.Outbox.csproj" />
+    <ProjectReference Include="..\..\src\Mistruna.Core.Auditing\Mistruna.Core.Auditing.csproj" />
   </ItemGroup>
 </Project>

@@ -14,6 +14,7 @@ Production-oriented .NET building blocks for ASP.NET Core microservices: CQRS, v
 | `Mistruna.Core` | `net10.0` | MediatR registration, validation and logging behaviors, exceptions, and core DI |
 | `Mistruna.Core.AspNetCore` | `net10.0` | ProblemDetails, health, versioning, CORS, JWT, and IP rate limiting |
 | `Mistruna.Core.EfCore` | `net10.0` | EF repositories, unit of work, and conventions |
+| `Mistruna.Core.Auditing` | `net10.0` | Audit trail: who did what, saved with the change and sent to the audit service |
 | `Mistruna.Core.Caching.Redis` | `net10.0` | Redis caching and health check |
 | `Mistruna.Core.Messaging.RabbitMq` | `net10.0` | RabbitMQ.Client 7 asynchronous bus |
 | `Mistruna.Core.Messaging.Outbox` | `net10.0` | Reliable integration events: outbox and inbox on EF Core and PostgreSQL |
@@ -103,6 +104,27 @@ builder.Services.AddMistrunaEventConsumer<MailDbContext>(
 - Only changes made through the registered `DbContext` are applied once. An e-mail or an HTTP call inside a handler can
   be repeated.
 - The broker drops an event that no queue is subscribed to, so start a new consumer once before its events are produced.
+
+## Audit trail
+
+`Mistruna.Core.Auditing` writes down who did what. An entry goes through the outbox, so it is saved with the change it is
+about and reaches the audit service (event `audit.recorded.v1`) even if that service or the broker is down for a while.
+
+```csharp
+builder.Services.AddScoped<IAuditActor, HttpAuditActor>(); // the current user and address, written by the service
+builder.Services.AddMistrunaOutbox<ShopDbContext>();
+builder.Services.AddMistrunaAuditing<ShopDbContext>("shop-service");
+
+audit.Record(new AuditEntry("shop.price-changed") // IAuditTrail
+{
+    SubjectType = "product", SubjectId = product.Id.ToString(),
+    Details = new Dictionary<string, string> { ["from"] = "10", ["to"] = "12" }
+});
+await db.SaveChangesAsync();
+```
+
+- `RecordNowAsync` saves an entry apart from other changes: for refused actions and for reading of personal data.
+- Do not put passwords, tokens, names of people or their texts into an entry.
 
 ## Tokens signed with a public key
 

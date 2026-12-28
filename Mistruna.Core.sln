@@ -58,6 +58,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mistruna.Core.Messaging.Out
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mistruna.Core.IntegrationTests", "test\Mistruna.Core.IntegrationTests\Mistruna.Core.IntegrationTests.csproj", "{D3145A91-44E3-4E51-A90F-70BE778B8A24}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mistruna.Core.Auditing", "src\Mistruna.Core.Auditing\Mistruna.Core.Auditing.csproj", "{00EDE117-DD20-4CEB-951A-BC62D81555CD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -260,6 +262,18 @@ Global
 		{D3145A91-44E3-4E51-A90F-70BE778B8A24}.Release|x64.Build.0 = Release|Any CPU
 		{D3145A91-44E3-4E51-A90F-70BE778B8A24}.Release|x86.ActiveCfg = Release|Any CPU
 		{D3145A91-44E3-4E51-A90F-70BE778B8A24}.Release|x86.Build.0 = Release|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Debug|x64.Build.0 = Debug|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Debug|x86.Build.0 = Debug|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Release|x64.ActiveCfg = Release|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Release|x64.Build.0 = Release|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Release|x86.ActiveCfg = Release|Any CPU
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -281,5 +295,6 @@ Global
 		{1249DB07-16DF-4C65-9984-93CD5D62AAAF} = {5A3B0A6A-8F2A-43A5-C3D1-AE4C7D6F9AB1}
 		{11201547-9E9C-427A-B186-2583C960BFA5} = {3E1E8F48-6D0E-4F3E-A1B9-8C2A5B4D7E9F}
 		{D3145A91-44E3-4E51-A90F-70BE778B8A24} = {4F2F9A59-7E1F-42A4-B2C0-9D3B6C5E8FA0}
+		{00EDE117-DD20-4CEB-951A-BC62D81555CD} = {3E1E8F48-6D0E-4F3E-A1B9-8C2A5B4D7E9F}
 	EndGlobalSection
 EndGlobal
