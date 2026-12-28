@@ -37,6 +37,7 @@
     <ProjectReference Include="..\..\src\Mistruna.Core.AspNetCore\Mistruna.Core.AspNetCore.csproj" />
     <ProjectReference Include="..\..\src\Mistruna.Core.Caching.Redis\Mistruna.Core.Caching.Redis.csproj" />
     <ProjectReference Include="..\..\src\Mistruna.Core.EfCore\Mistruna.Core.EfCore.csproj" />
+    <ProjectReference Include="..\..\src\Mistruna.Core.Logging\Mistruna.Core.Logging.csproj" />
     <ProjectReference Include="..\..\src\Mistruna.Core.Messaging.RabbitMq\Mistruna.Core.Messaging.RabbitMq.csproj" />
     <ProjectReference Include="..\..\src\Mistruna.Core.Monetization\Mistruna.Core.Monetization.csproj" />
     <ProjectReference Include="..\..\src\Mistruna.Core.Observability\Mistruna.Core.Observability.csproj" />

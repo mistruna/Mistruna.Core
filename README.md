@@ -16,6 +16,7 @@ Production-oriented .NET building blocks for ASP.NET Core microservices: CQRS, v
 | `Mistruna.Core.EfCore` | `net10.0` | EF repositories, unit of work, and conventions |
 | `Mistruna.Core.Auditing` | `net10.0` | Audit trail: who did what, saved with the change and sent to the audit service |
 | `Mistruna.Core.Caching.Redis` | `net10.0` | Redis caching and health check |
+| `Mistruna.Core.Logging` | `net10.0` | One set-up of logs for every service: Serilog, request lines, correlation ids, masking |
 | `Mistruna.Core.Messaging.RabbitMq` | `net10.0` | RabbitMQ.Client 7 asynchronous bus |
 | `Mistruna.Core.Messaging.Outbox` | `net10.0` | Reliable integration events: outbox and inbox on EF Core and PostgreSQL |
 | `Mistruna.Core.Monetization` | `net10.0` | API keys, plan authorization, tiered rate limits, idempotency, and metering |
@@ -125,6 +126,26 @@ await db.SaveChangesAsync();
 
 - `RecordNowAsync` saves an entry apart from other changes: for refused actions and for reading of personal data.
 - Do not put passwords, tokens, names of people or their texts into an entry.
+
+## Logs
+
+`Mistruna.Core.Logging` makes the logs of all services look the same.
+
+```csharp
+Log.Logger = MistrunaLogging.CreateStartupLogger("shop-service"); // before the host is built
+
+builder.AddMistrunaLogging("shop-service"); // first, then OpenTelemetry and other providers
+
+app.UseMistrunaRequestLogging(); // before UseMistrunaExceptionHandler
+```
+
+- Development has readable lines, other environments one JSON object per line. Every line has `Service`.
+- A request is one line with its status and duration, without the query string. A status of 500 and above is an error, successful
+  probes (`/health`) are left out.
+- `X-Correlation-ID` of the caller is kept if it has up to 64 plain characters, otherwise the id of the trace is used. It is in the
+  answer and in every line of the request as `CorrelationId`.
+- Values named `Email`, `Phone`, `Username`, `Password`, `Token` and the like are written as `***`. It is only a guard: log ids.
+- Levels are built in. `Serilog:MinimumLevel` in the configuration changes them.
 
 ## Tokens signed with a public key
 
