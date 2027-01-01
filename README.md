@@ -12,7 +12,7 @@ Production-oriented .NET building blocks for ASP.NET Core microservices: CQRS, v
 |---------|-----|----------------|
 | `Mistruna.Core.Abstractions` | `net8.0;net10.0` | Results, CQRS markers, entity/value-object bases, persistence contracts, domain events, and pagination DTOs |
 | `Mistruna.Core` | `net10.0` | MediatR registration, validation and logging behaviors, exceptions, and core DI |
-| `Mistruna.Core.AspNetCore` | `net10.0` | ProblemDetails, health, versioning, CORS, JWT, and IP rate limiting |
+| `Mistruna.Core.AspNetCore` | `net10.0` | ProblemDetails, health, versioning, CORS, JWT, and one limit of requests per user |
 | `Mistruna.Core.EfCore` | `net10.0` | EF repositories, unit of work, and conventions |
 | `Mistruna.Core.Auditing` | `net10.0` | Audit trail: who did what, saved with the change and sent to the audit service |
 | `Mistruna.Core.Caching.Redis` | `net10.0` | Redis caching and health check |

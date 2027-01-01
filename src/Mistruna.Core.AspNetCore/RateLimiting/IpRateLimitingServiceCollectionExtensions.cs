@@ -4,6 +4,10 @@ namespace Mistruna.Core.AspNetCore.RateLimiting;
 
 public static class IpRateLimitingServiceCollectionExtensions
 {
+    /// <summary>
+    /// Counts by address only, so people behind one router share the limit. Services with signed-in users take
+    /// <see cref="MistrunaRateLimitingExtensions.AddMistrunaRateLimiting"/>.
+    /// </summary>
     public static IServiceCollection AddMistrunaIpRateLimiting(
         this IServiceCollection services,
         Action<MistrunaIpRateLimitOptions>? configure = null)

@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <Title>Mistruna.Core.AspNetCore</Title>
-    <Description>ProblemDetails exception handling, health/versioning/CORS/JWT helpers, and IP rate limiting for Mistruna.</Description>
+    <Description>ProblemDetails exception handling, health/versioning/CORS/JWT helpers, and rate limiting per user for Mistruna.</Description>
     <RootNamespace>Mistruna.Core.AspNetCore</RootNamespace>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
